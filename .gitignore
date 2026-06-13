@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*~
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Data and local files
+Aerii_data.json
+ngrok_bin/
+*.log
+.DS_Store
