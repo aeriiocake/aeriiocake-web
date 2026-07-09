@@ -265,9 +265,6 @@ def find_issues(text):
 
     issues.sort(key=lambda i: i["start"])
     return issues
-# ------------------------------------------------------------------- #
-# Timetable Data
-# ------------------------------------------------------------------- #
 
 # ------------------------------------------------------------------- #
 # Timetable Data
@@ -710,7 +707,7 @@ class TimetableTab(ttk.Frame):
         dialog = tk.Toplevel(self)
         dialog.title(f"{day} - {format_hour(hour)}")
         dialog.configure(bg=PANEL)
-        dialog.transient(self)
+        dialog.transient(self) # type: ignore
         dialog.grab_set()
         dialog.resizable(False, False)
  
@@ -975,7 +972,7 @@ class MeetTab(ttk.Frame):
 # ------------------------------------------------------------------ #
  
 class PublishTab(ttk.Frame):
-    TYPE_LABELS = {"article": "Note", "book": "Book", "message": "Message"}
+    TYPE_LABELS = {"article": "Note", "book": "Book", "message": "Message", "photo": "Photo"}
  
     def __init__(self, parent, app):
         super().__init__(parent)
@@ -1092,7 +1089,7 @@ class PublishTab(ttk.Frame):
         dialog = tk.Toplevel(self)
         dialog.title("Publish")
         dialog.configure(bg=PANEL)
-        dialog.transient(self)
+        dialog.transient(self) # type: ignore
         dialog.grab_set()
         dialog.resizable(False, False)
  
@@ -1241,7 +1238,7 @@ class PublishTab(ttk.Frame):
         ttk.Button(button_row, text="Cancel", command=dialog.destroy).pack(side="left", expand=True, fill="x", padx=(0, 4))
         ttk.Button(button_row, text="Publish", command=publish).pack(side="left", expand=True, fill="x", padx=(4, 0))
  
- 
+is_public = True
 # ------------------------------------------------------------------ #
 # Stickers tab — a sticker palette for notes
 # ------------------------------------------------------------------ #
@@ -1253,6 +1250,7 @@ class StickersTab(ttk.Frame):
         ("Nature", ["🌸", "🌼", "🌻", "🌲", "🌳", "🌴", "🌵", "🍀", "🍁", "🌈"]),
         ("Food", ["🍎", "🍌", "🍓", "🍕", "🍔", "🍟", "🍰", "🍦", "🍩", "☕"]),
         ("Symbols", ["❤️", "✨", "🌟", "🎉", "🎈", "🔥", "💡", "🎵", "🎯", "✅"]),
+        ("Custom", ["add"])
     ]
  
     def __init__(self, parent, app):
@@ -1265,7 +1263,7 @@ class StickersTab(ttk.Frame):
         )
         ttk.Label(
             self,
-            text="Click a sticker to insert it into the current note, or copy it to the clipboard.",
+            text="Click a sticker to insert it into the current note, the home screen, or copy it to the clipboard.",
             font=FONT_UI,
             background=PAPER,
             foreground=INK_SOFT,
@@ -1327,9 +1325,111 @@ class StickersTab(ttk.Frame):
         self.clipboard_append(self.current_sticker)
         messagebox.showinfo("Stickers", "Sticker copied to clipboard.")
 
+is_available_as_an_extention= True
 
 # ------------------------------------------------------------------ #
-# Chat tab — simple peer-to-peer chat UI (local only)
+# Chat tab — with Specific Person Targeting
+# ------------------------------------------------------------------ #
+
+# ------------------------------------------------------------------ #
+# Chat tab — with Specific Person Targeting
+# ------------------------------------------------------------------ #
+
+class ChatTab(ttk.Frame): # type: ignore
+    def __init__(self, parent, app):
+        super().__init__(parent)
+        self.app = app
+        self.configure(style="Paper.TFrame")
+        
+        # Dictionary to store conversation histories separately for each person
+        self.conversations = {
+            "Alex (Design)": "",
+            "Jordan (Dev)": "",
+            "Sam (Manager)": ""
+        }
+        
+        # --- Top Header with Person Selector ---
+        top_bar = ttk.Frame(self, style="Panel.TFrame", height=45)
+        top_bar.pack(fill="x", side="top")
+        top_bar.pack_propagate(False)
+
+        ttk.Label(
+            top_bar, 
+            text="Chat With:", 
+            font=FONT_UI_BOLD, 
+            foreground=INK, 
+            background=PANEL
+        ).pack(side="left", padx=(15, 5), pady=10)
+
+        # Dropdown Menu to choose a specific person
+        self.person_var = tk.StringVar(value="Alex (Design)")
+        self.dropdown = ttk.Combobox(
+            top_bar, 
+            textvariable=self.person_var, 
+            values=list(self.conversations.keys()), 
+            state="readonly",
+            width=15
+        )
+        self.dropdown.pack(side="left", padx=5, pady=10)
+        self.dropdown.bind("<<ComboboxSelected>>", self.load_conversation)
+
+        # --- Chat History View ---
+        from tkinter import scrolledtext
+        self.chat_history = scrolledtext.ScrolledText(
+            self, 
+            wrap="word", 
+            bg=PANEL, 
+            fg=INK, 
+            font=FONT_BODY, 
+            state="disabled", 
+            bd=0, 
+            highlightthickness=0
+        )
+        self.chat_history.pack(fill="both", expand=True, padx=16, pady=16)
+
+        # --- Bottom Input Bar ---
+        bottom_bar = ttk.Frame(self, style="Paper.TFrame")
+        bottom_bar.pack(fill="x", side="bottom", padx=16, pady=(0, 16))
+
+        self.msg_entry = ttk.Entry(bottom_bar, font=FONT_UI)
+        self.msg_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.msg_entry.bind("<Return>", self.send_message)
+
+        send_btn = ttk.Button(bottom_bar, text="Send", command=self.send_message)
+        send_btn.pack(side="right")
+        
+        # Load the initial contact's history
+        self.load_conversation()
+
+    def load_conversation(self, event=None):
+        """Loads the history of the selected person"""
+        selected_person = self.person_var.get()
+        history_text = self.conversations.get(selected_person, "")
+        
+        self.chat_history.config(state="normal")
+        self.chat_history.delete("1.0", tk.END)
+        self.chat_history.insert(tk.END, history_text)
+        self.chat_history.config(state="disabled")
+        self.chat_history.yview(tk.END)
+
+    def send_message(self, event=None):
+        message = self.msg_entry.get().strip()
+        selected_person = self.person_var.get()
+        
+        if message:
+            import datetime
+            current_time = datetime.datetime.now().strftime("%H:%M")
+            formatted_msg = f"You [{current_time}]:\n{message}\n\n"
+            
+            # Save message to this specific person's history log
+            self.conversations[selected_person] += formatted_msg
+            
+            # Refresh view
+            self.load_conversation()
+            self.msg_entry.delete(0, "end")
+
+            # ------------------------------------------------------------------ #
+# Chat tab — with Add Dynamic Contacts Feature
 # ------------------------------------------------------------------ #
 
 class ChatTab(ttk.Frame):
@@ -1337,352 +1437,250 @@ class ChatTab(ttk.Frame):
         super().__init__(parent)
         self.app = app
         self.configure(style="Paper.TFrame")
+        
+        # Initial dictionary of people/contacts and their chat histories
+        self.conversations = {
+            "Alex (Design)": "",
+            "Jordan (Dev)": "",
+            "Sam (Manager)": ""
+        }
+        
+        # --- Top Header with Person Selector & Add Button ---
+        top_bar = ttk.Frame(self, style="Panel.TFrame", height=45)
+        top_bar.pack(fill="x", side="top")
+        top_bar.pack_propagate(False)
 
-        ttk.Label(self, text="Chat", font=FONT_TITLE, background=PAPER, foreground=INK).pack(
-            anchor="w", padx=16, pady=(16, 4)
-        )
         ttk.Label(
-            self,
-            text="Create or join chat rooms and exchange messages. Messages are saved locally.",
-            font=FONT_UI,
-            background=PAPER,
-            foreground=INK_SOFT,
-        ).pack(anchor="w", padx=16, pady=(0, 10))
+            top_bar, 
+            text="Chat With:", 
+            font=FONT_UI_BOLD, 
+            foreground=INK, 
+            background=PANEL
+        ).pack(side="left", padx=(15, 5), pady=10)
 
-        main = ttk.Frame(self, style="Paper.TFrame")
-        main.pack(fill="both", expand=True, padx=16, pady=(0, 16))
-
-        # left: room list and controls
-        left = ttk.Frame(main, style="Panel.TFrame", width=180)
-        left.pack(side="left", fill="y")
-        left.pack_propagate(False)
-
-        ttk.Button(left, text="+ New room", command=self.create_room).pack(fill="x", padx=8, pady=8)
-        self.room_listbox = tk.Listbox(
-            left,
-            font=FONT_UI,
-            bg=PANEL,
-            fg=INK,
-            highlightthickness=0,
-            relief="flat",
-            selectbackground=ACCENT_SOFT,
-            selectforeground=INK,
+        # Dropdown Menu to choose a specific person
+        self.person_var = tk.StringVar(value="Alex (Design)")
+        self.dropdown = ttk.Combobox(
+            top_bar, 
+            textvariable=self.person_var, 
+            values=list(self.conversations.keys()), 
+            state="readonly",
+            width=15
         )
-        self.room_listbox.pack(fill="both", expand=True, padx=8, pady=(0, 8))
-        self.room_listbox.bind("<<ListboxSelect>>", lambda e: self.on_select_room())
-        ttk.Button(left, text="Delete room", command=self.delete_room).pack(fill="x", padx=8, pady=(0, 8))
+        self.dropdown.pack(side="left", padx=5, pady=10)
+        self.dropdown.bind("<<ComboboxSelected>>", self.load_conversation)
 
-        # right: chat messages
-        right = ttk.Frame(main, style="Paper.TFrame")
-        right.pack(side="left", fill="both", expand=True, padx=(12, 0))
+        # "Add Contact" Button
+        add_contact_btn = ttk.Button(
+            top_bar, 
+            text="➕ Add Contact", 
+            command=self.add_new_person
+        )
+        add_contact_btn.pack(side="left", padx=10, pady=10)
 
-        self.chat_box = tk.Text(right, font=FONT_BODY, wrap="word", bg=PANEL, fg=INK, state="disabled", relief="flat", padx=8, pady=8)
-        self.chat_box.pack(side="left", fill="both", expand=True)
-        scrollbar = ttk.Scrollbar(right, command=self.chat_box.yview)
-        scrollbar.pack(side="right", fill="y")
-        self.chat_box.configure(yscrollcommand=scrollbar.set)
+        # --- Chat History View ---
+        from tkinter import scrolledtext
+        self.chat_history = scrolledtext.ScrolledText(
+            self, 
+            wrap="word", 
+            bg=PANEL, 
+            fg=INK, 
+            font=FONT_BODY, 
+            state="disabled", 
+            bd=0, 
+            highlightthickness=0
+        )
+        self.chat_history.pack(fill="both", expand=True, padx=16, pady=16)
 
-        input_row = ttk.Frame(self, style="Paper.TFrame")
-        input_row.pack(fill="x", padx=16, pady=(0, 12))
-        self.msg_var = tk.StringVar()
-        entry = ttk.Entry(input_row, textvariable=self.msg_var, font=FONT_UI)
-        entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        entry.bind("<Return>", lambda e: self.send_message())
-        ttk.Button(input_row, text="Send", command=self.send_message).pack(side="left")
+        # --- Bottom Input Bar ---
+        bottom_bar = ttk.Frame(self, style="Paper.TFrame")
+        bottom_bar.pack(fill="x", side="bottom", padx=16, pady=(0, 16))
 
-        # ensure data structure
-        self.app.data.setdefault("chat_rooms", {})
-        # populate rooms
-        self.current_room = None
-        self.populate_rooms()
-        # select first room
-        if self.room_listbox.size() > 0:
-            self.room_listbox.selection_set(0)
-            self.on_select_room()
+        self.msg_entry = ttk.Entry(bottom_bar, font=FONT_UI)
+        self.msg_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.msg_entry.bind("<Return>", self.send_message)
 
-    def populate_rooms(self):
-        self.room_listbox.delete(0, "end")
-        for name in sorted(self.app.data.get("chat_rooms", {}).keys()):
-            self.room_listbox.insert("end", name)
+        send_btn = ttk.Button(bottom_bar, text="Send", command=self.send_message)
+        send_btn.pack(side="right")
+        
+        # Load the initial contact's history
+        self.load_conversation()
 
-    def on_select_room(self):
-        sel = self.room_listbox.curselection()
-        if not sel:
-            return
-        name = self.room_listbox.get(sel[0])
-        self.current_room = name
-        self.load_messages(name)
+    def load_conversation(self, event=None):
+        """Loads the history of the selected person"""
+        selected_person = self.person_var.get()
+        history_text = self.conversations.get(selected_person, "")
+        
+        self.chat_history.config(state="normal")
+        self.chat_history.delete("1.0", tk.END)
+        self.chat_history.insert(tk.END, history_text)
+        self.chat_history.config(state="disabled")
+        self.chat_history.yview(tk.END)
 
-    def load_messages(self, room):
-        self.chat_box.configure(state="normal")
-        self.chat_box.delete("1.0", "end")
-        msgs = self.app.data.get("chat_rooms", {}).get(room, [])
-        for m in msgs:
-            if isinstance(m, dict):
-                ts = m.get("ts")
-                who = m.get("who", "")
-                text = m.get("text", "")
-            else:
-                ts = None
-                who = ""
-                text = str(m)
-            if ts:
-                try:
-                    t = datetime.datetime.fromisoformat(ts)
-                    timestr = t.strftime("%H:%M")
-                except Exception:
-                    timestr = ts
-                self.chat_box.insert("end", f"[{timestr}] {who}: {text}\n")
-            else:
-                self.chat_box.insert("end", f"{who}: {text}\n")
-        self.chat_box.see("end")
-        self.chat_box.configure(state="disabled")
+    def add_new_person(self):
+        """Pops up a dialog to add a new contact to the list"""
+        # Simpledialog is part of standard tkinter and already imported in your app
+        new_name = simpledialog.askstring("Add Contact", "Enter the person's name:")
+        
+        if new_name:
+            new_name = new_name.strip()
+            # Prevent adding blank names or duplicates
+            if new_name and new_name not in self.conversations:
+                # Initialize empty chat history for this person
+                self.conversations[new_name] = ""
+                
+                # Update the dropdown menu values with the new list
+                self.dropdown['values'] = list(self.conversations.keys())
+                
+                # Automatically select the newly created contact
+                self.person_var.set(new_name)
+                self.load_conversation()
+            elif new_name in self.conversations:
+                messagebox.showinfo("Info", "This contact already exists!")
 
-    def create_room(self):
-        name = simpledialog.askstring("New room", "Room name:", parent=self)
-        if not name:
-            return
-        name = name.strip()
-        if not name:
-            return
-        rooms = self.app.data.setdefault("chat_rooms", {})
-        if name in rooms:
-            messagebox.showinfo("Chat", "A room with that name already exists.")
-            return
-        rooms[name] = []
-        save_data(self.app.data)
-        self.populate_rooms()
-        # select new room
-        idx = list(sorted(rooms.keys())).index(name)
-        self.room_listbox.selection_clear(0, "end")
-        self.room_listbox.selection_set(idx)
-        self.on_select_room()
+    def send_message(self, event=None):
+        message = self.msg_entry.get().strip()
+        selected_person = self.person_var.get()
+        
+        if message:
+            import datetime
+            current_time = datetime.datetime.now().strftime("%H:%M")
+            formatted_msg = f"You [{current_time}]:\n{message}\n\n"
+            
+            # Save message to this specific person's history log
+            self.conversations[selected_person] += formatted_msg
+            
+            # Refresh view
+            self.load_conversation()
+            self.msg_entry.delete(0, "end")
 
-    def delete_room(self):
-        sel = self.room_listbox.curselection()
-        if not sel:
-            return
-        name = self.room_listbox.get(sel[0])
-        rooms = self.app.data.get("chat_rooms", {})
-        if len(rooms) <= 1:
-            messagebox.showinfo("Chat", "Cannot delete the last room.")
-            return
-        if not messagebox.askyesno("Delete room", f"Delete room '{name}'? This will remove its messages."):
-            return
-        rooms.pop(name, None)
-        save_data(self.app.data)
-        self.populate_rooms()
-        # select first room
-        if self.room_listbox.size() > 0:
-            self.room_listbox.selection_set(0)
-            self.on_select_room()
-
-    def send_message(self):
-        text = self.msg_var.get().strip()
-        if not text or not self.current_room:
-            return
-        msg = {"who": "You", "text": text, "ts": datetime.datetime.now().isoformat()}
-        rooms = self.app.data.setdefault("chat_rooms", {})
-        rooms.setdefault(self.current_room, []).append(msg)
-        save_data(self.app.data)
-        # append to view
-        try:
-            timestr = datetime.datetime.fromisoformat(msg["ts"]).strftime("%H:%M")
-        except Exception:
-            timestr = msg["ts"]
-        self._append_message(f"[{timestr}] {msg['who']}", msg["text"])
-        self.msg_var.set("")
-
-    def _append_message(self, who, text):
-        self.chat_box.configure(state="normal")
-        self.chat_box.insert("end", f"{who}: {text}\n")
-        self.chat_box.see("end")
-        self.chat_box.configure(state="disabled")
- 
- 
 # ------------------------------------------------------------------ #
 # Assistant tab — a small rule-based helper for the app
 # ------------------------------------------------------------------ #
  
+# ------------------------------------------------------------------ #
+# Rule-Based "Smart" Assistant Tab (No AI API required)
+# ------------------------------------------------------------------ #
+
 class AssistantTab(ttk.Frame):
-    HELP_TEXT = (
-        "Here's what I can help with:\n"
-        "  • new note <title>           — create a note\n"
-        "  • list notes                 — show all note titles\n"
-        "  • word count                 — count words in the open note\n"
-        "  • check grammar              — check the open note for issues\n"
-        "  • check grammar: <text>      — check a piece of text\n"
-        "  • today / schedule           — show today's plan\n"
-        "  • list meetings              — show upcoming meetings\n"
-        "  • join <meeting title>       — open that meeting's video call\n"
-        "  • list published             — show published books, notes & messages\n"
-        "  • help                       — show this message again"
-    )
- 
     def __init__(self, parent, app):
         super().__init__(parent)
         self.app = app
- 
         self.configure(style="Paper.TFrame")
- 
-        ttk.Label(self, text="Assistant", font=FONT_TITLE, background=PAPER, foreground=INK).pack(
+
+        # --- Header Title ---
+        ttk.Label(self, text="Aerii Workspace Assistant", font=FONT_TITLE, background=PAPER, foreground=INK).pack(
             anchor="w", padx=16, pady=(16, 4)
         )
         ttk.Label(
-            self,
-            text="A small offline helper for your notes, schedule, and writing.",
-            font=FONT_UI,
-            background=PAPER,
+            self, 
+            text="Local Automated Assistant — Ask for summaries, note help, or quick actions.", 
+            font=FONT_UI, 
+            background=PAPER, 
             foreground=INK_SOFT,
         ).pack(anchor="w", padx=16, pady=(0, 10))
- 
+
+        # --- Conversation Feed (Scrolled Text) ---
+        from tkinter import scrolledtext
         chat_frame = ttk.Frame(self, style="Panel.TFrame")
         chat_frame.pack(fill="both", expand=True, padx=16)
- 
-        self.chat = tk.Text(
-            chat_frame, font=FONT_BODY, wrap="word", bg=PANEL, fg=INK, relief="flat", padx=12, pady=12, state="disabled"
+
+        self.chat_display = scrolledtext.ScrolledText(
+            chat_frame, 
+            font=FONT_BODY, 
+            wrap="word", 
+            bg=PANEL, 
+            fg=INK, 
+            relief="flat", 
+            padx=12, 
+            pady=12, 
+            state="disabled"
         )
-        self.chat.pack(side="left", fill="both", expand=True)
-        scrollbar = ttk.Scrollbar(chat_frame, command=self.chat.yview)
-        scrollbar.pack(side="right", fill="y")
-        self.chat.configure(yscrollcommand=scrollbar.set)
- 
-        self.chat.tag_configure("user", foreground=ACCENT, font=FONT_UI_BOLD)
-        self.chat.tag_configure("assistant", foreground=RED, font=FONT_UI_BOLD)
-        self.chat.tag_configure("body", foreground=INK, font=FONT_BODY)
- 
+        self.chat_display.pack(fill="both", expand=True)
+
+        # Apply message UI tags
+        self.chat_display.tag_configure("user", foreground=ACCENT, font=FONT_UI_BOLD)
+        self.chat_display.tag_configure("assistant", foreground=RED, font=FONT_UI_BOLD)
+        self.chat_display.tag_configure("body", foreground=INK, font=FONT_BODY)
+
+        # --- Message Input Row ---
         input_row = ttk.Frame(self, style="Paper.TFrame")
         input_row.pack(fill="x", padx=16, pady=12)
- 
+
         self.input_var = tk.StringVar()
-        entry = ttk.Entry(input_row, textvariable=self.input_var, font=FONT_UI)
-        entry.pack(side="left", fill="x", expand=True)
-        entry.bind("<Return>", lambda _e: self.send())
-        entry.focus_set()
- 
-        ttk.Button(input_row, text="Send", command=self.send).pack(side="left", padx=(8, 0))
- 
-        self.append("assistant", "Hi! I'm your Aerii assistant. Type \"help\" to see what I can do.")
- 
-    def append(self, who, text):
-        self.chat.configure(state="normal")
-        label = "You" if who == "user" else "Assistant"
-        self.chat.insert("end", f"{label}: ", who)
-        self.chat.insert("end", text + "\n\n", "body")
-        self.chat.configure(state="disabled")
-        self.chat.see("end")
- 
-    def send(self):
-        message = self.input_var.get().strip()
-        if not message:
+        self.entry = ttk.Entry(input_row, textvariable=self.input_var, font=FONT_UI)
+        self.entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.entry.bind("<Return>", self.process_message)
+
+        self.send_btn = ttk.Button(input_row, text="Ask", command=self.process_message)
+        self.send_btn.pack(side="right")
+
+        # Welcome Message
+        self.append_message("Assistant", "Hello! I am your local built-in workspace assistant. Try asking me to 'summarize notes', check the 'time', or type 'help' to see what I can do!")
+
+    def append_message(self, sender, text):
+        """Appends messages cleanly with tags."""
+        self.chat_display.config(state="normal")
+        if sender == "You":
+            self.chat_display.insert(tk.END, f"\n{sender}\n", "user")
+        else:
+            self.chat_display.insert(tk.END, f"\n{sender}\n", "assistant")
+        
+        self.chat_display.insert(tk.END, f"{text}\n", "body")
+        self.chat_display.config(state="disabled")
+        self.chat_display.yview(tk.END)
+
+    def process_message(self, event=None):
+        """Processes the input message locally using keyword heuristics."""
+        user_text = self.input_var.get().strip()
+        if not user_text:
             return
+
+        # Display user text instantly
+        self.append_message("You", user_text)
         self.input_var.set("")
-        self.append("user", message)
-        reply = self.respond(message)
-        self.append("assistant", reply)
- 
-    def respond(self, message):
-        lower = message.lower().strip()
- 
-        if lower in ("help", "?", "commands"):
-            return self.HELP_TEXT
- 
-        if lower in ("hi", "hello", "hey"):
-            return "Hello! Type \"help\" any time to see what I can do."
- 
-        if lower.startswith("new note"):
-            title = message[len("new note"):].strip(" :-")
-            self.app.notes_tab.new_note()
-            if title:
-                self.app.notes_tab.title_var.set(title)
-                self.app.notes_tab.on_title_change(None)
-            return f"Created a new note{' called ' + title if title else ''}. Switch to the Notes tab to start writing."
- 
-        if lower in ("list notes", "notes"):
-            notes = self.app.notes_tab.notes
-            if not notes:
-                return "You don't have any notes yet."
-            lines = [f"  • {n['title'].strip() or 'Untitled note'}" for n in notes]
-            return "Your notes:\n" + "\n".join(lines)
- 
-        if lower == "word count":
-            self.app.notes_tab.save_current_note()
-            content = self.app.notes_tab.text.get("1.0", "end-1c")
-            words = len(content.split())
-            return f"The open note has {words} word{'s' if words != 1 else ''}."
- 
-        if lower.startswith("check grammar"):
-            remainder = message[len("check grammar"):].strip(" :")
-            if remainder:
-                text = remainder
+
+        # Normalize text for simple matching
+        clean_text = user_text.lower()
+
+        # --- RULE ENGINE MATCHING ---
+        if "help" in clean_text or "what can you do" in clean_text:
+            reply = ("I am a local rule-matching assistant! You can use these triggers:\n"
+                     "• 'time' or 'date' — To check current scheduling info.\n"
+                     "• 'summarize' — To get statistics on your workspace.\n"
+                     "• 'clear' — To clear this chat history log.\n"
+                     "• 'hello' or 'hi' — For a friendly greeting.")
+
+        elif "hello" in clean_text or "hi" in clean_text:
+            reply = "Hello there! Hope your workspace tasks are going smoothly today. How can I help?"
+
+        elif "time" in clean_text or "date" in clean_text:
+            import datetime
+            now = datetime.datetime.now()
+            reply = f"The current system time is {now.strftime('%H:%M:%S')} on {now.strftime('%B %d, %Y')}."
+
+        elif "summarize" in clean_text or "notes" in clean_text:
+            # You can extract real stats from your app controller data state loops!
+            if hasattr(self.app, 'notes_tab') and hasattr(self.app.notes_tab, 'notes_listbox'):
+                total_notes = self.app.notes_listbox.size()
+                reply = f"📊 Workspace Status Summary:\n• Total notes stored: {total_notes}\n• Main environment status: Running locally and secure."
             else:
-                self.app.notes_tab.save_current_note()
-                text = self.app.notes_tab.text.get("1.0", "end-1c")
-            issues = find_issues(text)
-            if not issues:
-                return "Looks clean to me — no issues found."
-            lines = [f"  • [{i['type']}] {i['original']!r} -> {i['suggestion']!r}" for i in issues[:10]]
-            extra = "" if len(issues) <= 10 else f"\n  ...and {len(issues) - 10} more"
-            return f"I found {len(issues)} issue(s):\n" + "\n".join(lines) + extra
- 
-        if lower in ("today", "schedule", "today's schedule"):
-            weekday_index = datetime.date.today().weekday()  # Monday = 0
-            day = WEEKDAYS[weekday_index]
-            events = self.app.timetable_tab.events
-            todays = [
-                (h, events[f"{day}-{h}"])
-                for h in HOURS
-                if f"{day}-{h}" in events
-            ]
-            if not todays:
-                return f"Nothing on the timetable for {day}. Looks like a free day!"
-            lines = [f"  • {format_hour(h)} — {ev['title']} ({ev['category']})" for h, ev in todays]
-            return f"Today's plan ({day}):\n" + "\n".join(lines)
- 
-        if lower in ("list meetings", "meetings"):
-            meetings = self.app.meet_tab.meetings
-            if not meetings:
-                return "You don't have any meetings scheduled."
-            lines = [f"  • {m['title']} — {m['date']} {m['time']}" for m in meetings]
-            return "Your meetings:\n" + "\n".join(lines)
- 
-        if lower.startswith("join "):
-            name = message[len("join "):].strip()
-            meetings = self.app.meet_tab.meetings
-            for m in meetings:
-                if m["title"].strip().lower() == name.lower():
-                    link = m.get("link", "").strip()
-                    if not link:
-                        link = generate_meet_link(m["title"])
-                        m["link"] = link
-                    if not (link.startswith("http://") or link.startswith("https://")):
-                        return (
-                            f"\"{m['title']}\"'s location isn't a web link, so I can't "
-                            f"open it as a video call: {link}"
-                        )
-                    webbrowser.open(link)
-                    return f"Opening the video call for \"{m['title']}\"..."
-            return f"I couldn't find a meeting called \"{name}\". Try \"list meetings\"."
- 
-        if lower in ("list published", "published"):
-            published = self.app.publish_tab.published
-            if not published:
-                return "Nothing has been published yet."
-            lines = [
-                f"  • [{PublishTab.TYPE_LABELS.get(p.get('type', 'article'), 'Note')}] "
-                f"{p['title']} by {p['author']} ({p['date']})"
-                for p in published
-            ]
-            return "Published works:\n" + "\n".join(lines)
- 
-        return (
-            "I'm not sure how to help with that yet. "
-            'Type "help" to see the things I can do.'
-        )
- 
- 
- 
- # ------------------------------------------------------------------ #
+                reply = "📊 Workspace Status Summary:\n• System state: Operational\n• Network: Local offline deck."
+
+        elif "clear" in clean_text:
+            self.chat_display.config(state="normal")
+            self.chat_display.delete("1.0", tk.END)
+            self.chat_display.config(state="disabled")
+            return
+
+        else:
+            # Smart default fallback
+            reply = f"I noticed you mentioned '{user_text}', but I don't have a local rule mapped for that phrase yet. Try asking for 'help' to see my supported keywords!"
+
+        # Deliver response instantly without latency
+        self.append_message("Assistant", reply)
+
+# ------------------------------------------------------------------ #
 # Appearance / settings tab — let the user customize the look
 # ------------------------------------------------------------------ #
  
@@ -1819,6 +1817,40 @@ class SettingsTab(ttk.Frame):
         self.app.data["settings"]["custom_colors"] = dict(THEMES["Paper"])
         self.app.rebuild_ui()
  
+#-------------------------------------------------------------------#
+# Username
+#-------------------------------------------------------------------#
+
+def add_new_person(self):
+        """Pops up a dialog to add a new contact with a unique name"""
+        new_name = simpledialog.askstring("Add Contact", "Enter the person's name:")
+        
+        if new_name:
+            new_name = new_name.strip()
+            
+            # 1. Prevent completely blank entries
+            if not new_name:
+                messagebox.showwarning("Warning", "Name cannot be empty!")
+                return
+                
+            # 2. Check if the username already exists (Case-Insensitive Check)
+            # This prevents matching "Alex" and "alex" as two different people
+            existing_names_lower = [name.lower() for name in self.conversations.keys()]
+            
+            if new_name.lower() in existing_names_lower:
+                messagebox.showerror("Duplicate Name", f"The username '{new_name}' is already taken. Please choose a unique name.")
+                return
+            
+            # 3. If it passes the checks, add the unique user
+            self.conversations[new_name] = ""
+            
+            # Update dropdown menu values with the new list
+            self.dropdown['values'] = list(self.conversations.keys())
+            
+            # Automatically switch the view to the new contact
+            self.person_var.set(new_name)
+            self.load_conversation()
+
 # ------------------------------------------------------------------ #
 # App
 # ------------------------------------------------------------------ #
@@ -1853,7 +1885,6 @@ class AeriiApp(tk.Tk):
         self.timetable_tab = TimetableTab(self.notebook, self)
         self.meet_tab = MeetTab(self.notebook, self)
         self.publish_tab = PublishTab(self.notebook, self)
-        # instantiate ChatTab so the Chat tab appears
         self.chat_tab = ChatTab(self.notebook, self)
         self.settings_tab = SettingsTab(self.notebook, self)
         self.stickers_tab = StickersTab(self.notebook, self)

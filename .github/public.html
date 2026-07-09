@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aerii</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #e5ddd5; margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; }
+        #header { background-color: #ffc2e0; color: white; padding: 15px; font-size: 1.2rem; font-weight: bold; }
+        #chat-box { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .message { max-width: 60%; padding: 10px; border-radius: 8px; font-size: 0.95rem; box-shadow: 0 1px 1px rgba(0,0,0,0.1); }
+        .received { background-color: white; align-self: flex-start; }
+        #input-area { display: flex; padding: 10px; background-color: #f0f0f0; }
+        #message-input { flex: 1; padding: 12px; border: none; border-radius: 20px; outline: none; font-size: 1rem; }
+        #send-btn { background-color: #ec739f; color: white; border: none; padding: 10px 20px; margin-left: 10px; border-radius: 20px; cursor: pointer; font-size: 1rem; }
+        #send-btn:hover { background-color: #ef87c7; }
+    </style>
+</head>
+<body>
+
+    <div id="header">Aerii</div>
+    
+    <div id="chat-box"></div>
+
+    <div id="input-area">
+        <input type="text" id="message-input" placeholder="Type a message..." autocomplete="off">
+        <button id="send-btn">Send</button>
+    </div>
+
+    <script>
+        // Connect to the Flask-SocketIO server
+        const socket = io();
+
+        const chatBox = document.getElementById('chat-box');
+        const messageInput = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        // Listen for incoming messages from the server
+        socket.on('message', function(msg) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', 'received');
+            messageElement.textContent = msg;
+            chatBox.appendChild(messageElement);
+            chatBox.scrollTop = chatBox.scrollHeight; // Auto-scroll to bottom
+        });
+
+        // Function to send message
+        function sendMessage() {
+            const text = messageInput.value.trim();
+            if (text !== "") {
+                socket.send(text); // Send to server
+                messageInput.value = ""; // Clear input
+            }
+        }
+
+        // Trigger on click or Enter key
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>
